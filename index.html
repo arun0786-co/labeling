@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Labeling</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#16181c,#e8eaed);--mute:light-dark(#5b616b,#9aa1ab);--box:light-dark(#f3f4f6,#1d2127);--line:light-dark(#d5d8dd,#343a43);--acc:light-dark(#1f5fbf,#6ea0f0);--acc-ink:light-dark(#fff,#0b1220)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#16181c,#e8eaed);--mute:light-dark(#5b616b,#9aa1ab);--box:light-dark(#f3f4f6,#1d2127);--line:light-dark(#d5d8dd,#343a43);--acc:light-dark(#d9480f,#ff8a4c);--acc-ink:light-dark(#fff,#0b1220)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
@@ -38,13 +38,18 @@ pre{white-space:pre-wrap;background:var(--box);padding:12px;border-radius:6px;fo
 #status{font-size:14px}
 .err{color:light-dark(#b3261e,#ff8a80)}
 .about{margin-top:30px;padding:16px 18px;background:var(--box);border-radius:8px;max-width:760px}.about h2{font-size:20px;margin:0 0 6px}
+.tag{font-size:18px;margin:0 0 14px;color:var(--acc)}
+.about ul{margin:6px 0 0;padding-inline-start:20px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--acc);color:var(--acc-ink);padding:12px 18px;border-radius:999px;font-weight:600;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
 footer{border-top:1px solid var(--line);padding:16px 20px;text-align:center;color:var(--mute);font-size:14px}
 table{border-collapse:collapse;margin-top:8px}td,th{padding:4px 12px 4px 0;text-align:start;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
 <header>
-  <b id="title">Labeling</b>
+  <b id="title">Labeling</b><span class="mute">officially approved by Arun</span>
   <span id="whoami" class="mute"></span>
   <span id="prog" class="mute"></span>
   <span id="status" class="mute"></span>
@@ -53,7 +58,8 @@ table{border-collapse:collapse;margin-top:8px}td,th{padding:4px 12px 4px 0;text-
   <h1>Labeling</h1>
   <p>Loading…</p>
 </main>
-<footer>Arun is a good boy. Made with care (and snacks) for his research. Thanks for helping!</footer>
+<div id="toast" role="status"></div>
+<footer><span id="quote">Arun is a good boy.</span><br>Made with care (and snacks) for Arun's research. Thanks for helping!</footer>
 <script>
 {
 const TASKS = [
@@ -62,6 +68,31 @@ const TASKS = [
   {key: "questions", title: "Questions", about: "200 questions: one answer, several, or unclear? About 30 to 45 minutes."},
   {key: "images", title: "Images", about: "300 images: does each image match its prompt? About 2 to 2.5 hours."},
 ];
+const FACTS = [
+  "He says thank you to his GPU after every training run.",
+  "He has never once skipped a labeling guide.",
+  "Bugs see him coming and fix themselves out of respect.",
+  "His code compiles on the first try, mostly out of fear.",
+  "Reviewers don't reject his papers, they just ask to read them again.",
+  "He is, and we cannot stress this enough, a good boy.",
+];
+const CHEERS = [
+  "Saved. Arun is proud of you.",
+  "Nice one. Arun's paper just got a tiny bit better.",
+  "Label saved. Somewhere, Arun smiles.",
+  "Great call. Arun would have picked the same.",
+  "You're labeling like Arun on a good day.",
+  "Saved. Arun owes you a snack.",
+  "Perfect. A reviewer just lost an argument.",
+  "Saved. Arun's GPU says thanks too.",
+];
+const QUOTES = [
+  "Arun is a good boy.",
+  "Behind every great paper is a friend who labeled 300 images. Thank you.",
+  "Arun believes in you. Arun believes in data. Arun believes in good labels.",
+];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const toast = m => { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1800); };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls = {
@@ -105,7 +136,8 @@ function start() {
   $("title").textContent = "Labeling";
   $("whoami").textContent = name ? "you are " + name : "";
   $("prog").textContent = "";
-  $("main").innerHTML = `<h1>Label data for a research study</h1>
+  $("main").innerHTML = `<h1>Welcome to Arun's Labeling HQ</h1>
+    <p class="tag">Every label you add makes Arun's research better, and Arun more legendary.</p>
     <p>Type your name, pick a task, and answer the questions for each item. Your answers save as you go, so you can stop and come back later on the same link.</p>
     <p><label for="nm"><b>Your name</b></label></p>
     <p><input id="nm" autocomplete="name" placeholder="first and last name" style="max-width:360px"></p>
@@ -113,7 +145,8 @@ function start() {
     <p class="mute">Use the same name every time. Don't discuss items with other labelers until you're done.</p>
     <section class="about"><h2>About Arun</h2>
     <p>Arun is the person who made this site and the one you are helping today. Arun is a good boy. He works on making machine learning experiments more reliable, and every label you add makes his results more trustworthy.</p>
-    <p>Fun facts, all certified by Arun himself: he says thank you to his GPU, and he has never once skipped a labeling guide.</p></section>`;
+    <p><b>Verified facts about Arun</b> (verified by Arun):</p>
+    <ul>${FACTS.map(f => `<li>${esc(f)}</li>`).join("")}</ul></section>`;
   $("nm").value = name;
   $("main").querySelectorAll(".tasks button").forEach(b => b.onclick = () => {
     const v = $("nm").value.trim();
@@ -170,11 +203,11 @@ function answer(q, c) {
   entry(it.id).answers[q.id] = c; stamp(it.id); push(it.id);
   const k = it.questions.indexOf(q);
   if (k < it.questions.length - 1) { cur = k + 1; render(); }
-  else if (done(it)) go(1); else render();
+  else if (done(it)) { const n = T.items.filter(done).length; toast(n % 25 === 0 ? `${n} done! Arun is building you a statue.` : pick(CHEERS)); go(1); } else render();
 }
 function go(s) {
   const p = Math.max(0, Math.min(T.items.length - 1, pos + s));
-  if (p === pos && s > 0 && T.items.every(done)) { $("prog").textContent = "all items done, thank you"; return; }
+  if (p === pos && s > 0 && T.items.every(done)) { $("prog").textContent = "all done!"; toast("All done! Arun will remember this forever. Thank you!"); return; }
   pos = p; cur = 0; render(); scrollTo(0, 0);
 }
 
@@ -200,6 +233,7 @@ document.addEventListener("keydown", e => {
 const h = location.hash.slice(1);
 if (name && TASKS.some(t => t.key === h)) open(h); else start();
 setStatus();
+$("quote").textContent = pick(QUOTES);
 }
 </script>
 </body>
