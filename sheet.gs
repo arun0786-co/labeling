@@ -18,6 +18,17 @@ function doPost(e) {
 function doGet(e) {
   const task = e.parameter.task, name = e.parameter.name, out = {};
   const rows = sheet_().getDataRange().getValues().slice(1);
+  // counts=1: how many other people have labeled each item, so each item gets two labelers
+  if (e.parameter.counts) {
+    const me = String(name).trim().toLowerCase(), seen = {};
+    for (const r of rows) {
+      const who = String(r[2]).trim().toLowerCase();
+      if (r[1] !== task || who === me) continue;
+      (seen[r[3]] = seen[r[3]] || {})[who] = 1;
+    }
+    for (const k in seen) out[k] = Object.keys(seen[k]).length;
+    return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  }
   for (const r of rows) {
     if (r[1] !== task || r[2] !== name) continue;
     if (!out[r[3]] || String(r[6]) > out[r[3]].t) out[r[3]] = {answers: JSON.parse(r[4] || "{}"), note: r[5], t: String(r[6])};

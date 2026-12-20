@@ -100,7 +100,9 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 let name = ls.get("lab:name", ""), task = null, T = null, lab = {}, pos = 0, cur = 0;
-const SHEET = ""; // web app url of the google sheet script
+const SHEET = "https://script.google.com/macros/s/AKfycbxBvU--Or8E_X6ILxSuJDIsSXZkr4Id4wAf2ao_MhP83VnYECe2LO_RDshcEkw3Kovk/exec";
+const NEED = 2; // labelers per item
+let others = {}, start0 = 0;
 let dbState = SHEET ? "ok" : "off";
 
 function setStatus() {
@@ -120,6 +122,25 @@ function push(item) {
   fetch(SHEET, {method: "POST", mode: "no-cors", headers: {"Content-Type": "text/plain"}, body: JSON.stringify(row)})
     .then(() => { dbState = "ok"; setStatus(); }, () => { dbState = "error"; setStatus(); });
 }
+
+async function counts() {
+  if (!SHEET) return;
+  try {
+    const r = await fetch(SHEET + "?counts=1&task=" + encodeURIComponent(task) + "&name=" + encodeURIComponent(name.trim()));
+    others = await r.json();
+    if (T) $("prog").textContent = progText();
+  } catch {}
+}
+// next item for this person: not done by them and still short of NEED labelers,
+// starting from a place picked by their name so people working at the same time spread out
+function nextOpen() {
+  const N = T.items.length;
+  for (let k = 0; k < N; k++) { const it = T.items[(start0 + k) % N];
+    if (!done(it) && (others[it.id] || 0) < NEED) return (start0 + k) % N; }
+  return -1;
+}
+const needLeft = () => T.items.filter(i => (others[i.id] || 0) + (done(i) ? 1 : 0) < NEED).length;
+const progText = () => `item ${pos + 1} of ${T.items.length} · you did ${T.items.filter(done).length} · ${needLeft()} items still need labels`;
 
 async function pull() {
   if (!SHEET) return;
@@ -161,10 +182,13 @@ async function open(k) {
   try { T = await (await fetch("tasks/" + k + ".json")).json(); }
   catch { $("main").innerHTML = `<p class="err">Could not load the task. Reload the page.</p>`; return; }
   lab = ls.get(lkey(), {});
-  const first = T.items.findIndex(i => !done(i));
-  pos = first < 0 ? 0 : first;
+  start0 = [...slug(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % T.items.length;
   location.hash = k;
-  render(); pull();
+  $("main").innerHTML = "<p>Checking which items still need labels…</p>";
+  await Promise.all([pull(), counts()]);
+  const first = nextOpen();
+  if (first < 0) { pos = 0; render(); toast("Every item here already has enough labels. Arun says: pick another task!"); return; }
+  pos = first; render();
 }
 
 const done = it => it.questions.every(q => lab[it.id]?.answers?.[q.id]);
@@ -174,7 +198,7 @@ function render() {
   const it = T.items[pos], n = T.items.filter(done).length, a = lab[it.id]?.answers || {};
   $("title").textContent = TASKS.find(t => t.key === task).title;
   $("whoami").textContent = "you are " + name;
-  $("prog").textContent = `item ${pos + 1} of ${T.items.length} · ${n} done`;
+  $("prog").textContent = progText();
   const blocks = it.blocks.map(b => `<div class="blk"><b>${esc(b[0])}</b><div>${esc(b[1])}</div></div>`).join("");
   const qs = it.questions.map((q, k) => `<div class="q ${k === cur ? "cur" : ""}"><p>${k + 1}. ${esc(q.text)}</p>` +
     q.choices.map((c, j) => `<button data-q="${esc(q.id)}" data-j="${j}" class="${a[q.id] === c ? "on" : ""}">${j + 1}. ${esc(c)}</button>`).join("") + `</div>`).join("");
@@ -191,7 +215,7 @@ function render() {
   $("note").onchange = e => { entry(it.id).note = e.target.value; stamp(it.id); push(it.id); };
   $("prev").onclick = () => go(-1);
   $("nx").onclick = () => go(1);
-  $("open").onclick = () => { const k = T.items.findIndex(i => !done(i)); if (k >= 0) { pos = k; cur = 0; render(); scrollTo(0, 0); } };
+  $("open").onclick = () => { const k = nextOpen(); if (k >= 0) { pos = k; cur = 0; render(); scrollTo(0, 0); } else toast("Nothing left that needs you here. Arun salutes you!"); };
   $("home").onclick = () => { T = null; task = null; history.replaceState(null, "", location.pathname); start(); };
   $("copy").onclick = copy;
 }
@@ -203,7 +227,7 @@ function answer(q, c) {
   entry(it.id).answers[q.id] = c; stamp(it.id); push(it.id);
   const k = it.questions.indexOf(q);
   if (k < it.questions.length - 1) { cur = k + 1; render(); }
-  else if (done(it)) { const n = T.items.filter(done).length; toast(n % 25 === 0 ? `${n} done! Arun is building you a statue.` : pick(CHEERS)); go(1); } else render();
+  else if (done(it)) { const n = T.items.filter(done).length; toast(n % 25 === 0 ? `${n} done! Arun is building you a statue.` : pick(CHEERS)); const k = nextOpen(); if (k < 0) { render(); toast("All done here! Arun will remember this forever. Thank you!"); } else { pos = k; cur = 0; render(); scrollTo(0, 0); } counts(); } else render();
 }
 function go(s) {
   const p = Math.max(0, Math.min(T.items.length - 1, pos + s));
